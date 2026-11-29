@@ -559,6 +559,123 @@ function solveTwoPhase(cube, nodeBudget, maxLength) {
   return best;
 }
 
+
+// ------------------------------------------------- G1 sandwich + MITM finish
+// The meet-in-the-middle table: every subgroup state within 6 moves of solved,
+// keyed by its phase-2 coordinates, with a shortest solving sequence. A
+// phase-1 path that lands on one of these states finishes immediately; a
+// short phase-2 walk from a phase-1 leaf reaches still more of them.
+function applyMoveC(st, m) {
+  const nc = multiplyCorners(st, m), ne = multiplyEdges(st, m);
+  return { cp: nc.cp, co: nc.co, ep: ne.ep, eo: ne.eo };
+}
+const SOLVED_CUBIE = { cp: ID_CP.slice(), co: Z_CO.slice(), ep: ID_EP.slice(), eo: Z_EO.slice() };
+const invMoveOf = (m) => ((m / 3) | 0) * 3 + [2, 1, 0][m % 3];
+const revInvSeq = (seq) => seq.slice().reverse().map(invMoveOf);
+function g1KeyOf(st) {
+  const urtodf = MT.merge[permCoord(st.ep, 0, 2) * N_UBTODF + permCoord(st.ep, 3, 5)];
+  if (urtodf < 0) return -1;
+  return ((permCoord(st.cp, 0, 5) * N_URTODF + urtodf) * 24 + permCoord(st.ep, 8, 11) % 24) * 2 + cornerParityOf(st.cp);
+}
+const g1KeyFromCoords = (urftodlf, urtodf, slicePerm, parity) =>
+  ((urftodlf * N_URTODF + urtodf) * 24 + slicePerm) * 2 + parity;
+let MITM = null;
+function buildMitm() {
+  if (MITM) return MITM;
+  MITM = new Map();
+  const path = [];
+  function dfs(st, flip, twist, frtobr, depth, target, last) {
+    if (depth === target) {
+      if (flip === 0 && twist === 0 && ((frtobr / 24) | 0) === 494) {
+        const key = g1KeyOf(st);
+        if (key >= 0 && !MITM.has(key)) MITM.set(key, { len: depth, solve: revInvSeq(path.slice()) });
+      }
+      return;
+    }
+    for (const m of NEXT1[last]) {
+      path.push(m);
+      dfs(applyMoveC(st, m), MT.flip[flip * 18 + m], MT.twist[twist * 18 + m], MT.frtobr[frtobr * 18 + m], depth + 1, target, (m / 3) | 0);
+      path.pop();
+    }
+  }
+  for (let d = 0; d <= 6; d++) dfs(SOLVED_CUBIE, 0, 0, 494 * 24, 0, d, 6);
+  return MITM;
+}
+
+// Best sandwich solution for cubie state `cube` with total length at most
+// maxTotal, within a deterministic node budget; null when none is found.
+function solveSandwich(cube, maxTotal, nodeBudget) {
+  buildTables(); buildMitm();
+  const SF = PT.sliceFlip, ST = PT.sliceTwist, SUDP = PT.sliceURtoDFParity, SUDLP = PT.sliceURFtoDLFParity;
+  const TF = MT.flip, TT = MT.twist, TFR = MT.frtobr, TUDF = MT.urtodf, TUDL = MT.urftodlf;
+  const path = new Int8Array(64);
+  let spent = 0, stop = false, best = null, bestLen = maxTotal + 1;
+
+  function phase2Look(depth, maxDepth, urtodf, urftodlf, slicePerm, parity, last, baseLen) {
+    const hit = MITM.get(g1KeyFromCoords(urftodlf, urtodf, slicePerm, parity));
+    if (hit && baseLen + depth + hit.len < bestLen) {
+      best = Array.from(path.subarray(0, baseLen + depth)).concat(hit.solve);
+      bestLen = baseLen + depth + hit.len;
+      if (bestLen <= 15) stop = true;
+      return;
+    }
+    if (depth >= maxDepth || stop) return;
+    const d2 = Math.max(SUDP[(slicePerm * N_URTODF + urtodf) * 2 + parity], SUDLP[(slicePerm * N_URFTODLF + urftodlf) * 2 + parity]);
+    if (d2 > 6 && baseLen + depth + d2 >= bestLen) return;
+    for (const m of NEXT2[last]) {
+      path[baseLen + depth] = m;
+      phase2Look(depth + 1, maxDepth, TUDF[urtodf * 18 + m], TUDL[urftodlf * 18 + m],
+        TFR[(494 * 24 + slicePerm) * 18 + m] % 24, parity ^ (m % 3 === 1 ? 0 : 1), (m / 3) | 0, baseLen);
+      if (stop) return;
+    }
+  }
+
+  function phase1(depth, flip, twist, frtobr, last) {
+    if (stop) return;
+    if (++spent > nodeBudget) { stop = true; return; }
+    const slice = (frtobr / 24) | 0;
+    const d1 = Math.max(SF[slice * N_FLIP + flip], ST[slice * N_TWIST + twist]);
+    if (d1 === 0 && depth < bestLen) {
+      let st = cube;
+      for (let i = 0; i < depth; i++) st = applyMoveC(st, path[i]);
+      const hit = MITM.get(g1KeyOf(st));
+      if (hit && depth + hit.len < bestLen) {
+        best = Array.from(path.subarray(0, depth)).concat(hit.solve);
+        bestLen = depth + hit.len;
+        if (bestLen <= 15) { stop = true; return; }
+      } else if (depth + 1 < bestLen) {
+        const urtodf = MT.merge[permCoord(st.ep, 0, 2) * N_UBTODF + permCoord(st.ep, 3, 5)];
+        if (urtodf >= 0) {
+          phase2Look(0, Math.min(4, bestLen - depth - 1), urtodf, permCoord(st.cp, 0, 5),
+            permCoord(st.ep, 8, 11) % 24, cornerParityOf(st.cp), last, depth);
+          if (stop) return;
+        }
+      }
+    }
+    if (depth >= 12 || depth + d1 >= bestLen) return;
+    if (d1 > 12 - depth) return;
+    for (const m of NEXT1[last]) {
+      path[depth] = m;
+      phase1(depth + 1, TF[flip * 18 + m], TT[twist * 18 + m], TFR[frtobr * 18 + m], (m / 3) | 0);
+      if (stop) return;
+    }
+  }
+  phase1(0, flipOf(cube.eo), twistOf(cube.co), permCoord(cube.ep, 8, 11), 6);
+  return best;
+}
+
+// One representative rotation per cube axis (the subgroup depends only on
+// which physical axis plays the U/D role).
+const AXIS_REPS = (() => {
+  const seen = new Map();
+  for (const R of ROTS) {
+    const img = rotInvApply(R, [0, 1, 0]);
+    const axisKey = img.map(Math.abs).join(',');
+    if (!seen.has(axisKey)) seen.set(axisKey, R);
+  }
+  return [...seen.values()];
+})();
+
 // ---------------------------------------------------------------- viewpoints
 const moveName = (m) => FACES[(m / 3) | 0] + ['', '2', "'"][m % 3];
 // Map a move made in the rotated view back to the original frame.
@@ -572,24 +689,35 @@ function solveFromViews(facelets, geom) {
   const consider = (moves) => {
     if (moves && (!best || moves.length < best.length) && geomSolvedAfter(geom, moves)) best = moves;
   };
-  // Pass 1: the cube as given, generous budget.
-  consider(solveTwoPhase(geomToCubie(geom), 18000000, 22));
+  const cube = geomToCubie(geom);
+  // Sandwich first: it is the only route that has reached optimal lengths.
+  consider(solveSandwich(cube, 20, 14000000));
   if (best && best.length <= 16) return best;
-  // Pass 2: every rotation, and the inverse cube, with a small budget each.
-  for (const R of ROTS) {
+  consider(revInvSeq(solveSandwich(invertCubie(cube), 20, 14000000) ?? []));
+  if (best && best.length <= 16) return best;
+  // Two-phase on the cube as given.
+  consider(solveTwoPhase(cube, 8000000, 22));
+  if (best && best.length <= 16) return best;
+  // Sandwich from the other two axes, both orientations.
+  for (const R of AXIS_REPS.slice(1)) {
     const viewCubie = geomToCubie(geomFromFacelets(viewString(facelets, R)));
-    const s1 = solveTwoPhase(viewCubie, 300000, 21);
+    const s1 = solveSandwich(viewCubie, 20, 3000000);
     if (s1) consider(s1.map((m) => unviewMove(m, R)));
-    const s2 = solveTwoPhase(invertCubie(viewCubie), 300000, 21);
-    if (s2) {
-      const undone = s2.slice().reverse().map((m) => ((m / 3) | 0) * 3 + [2, 1, 0][m % 3]);
-      consider(undone.map((m) => unviewMove(m, R)));
-    }
+    const s2 = solveSandwich(invertCubie(viewCubie), 20, 3000000);
+    if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
     if (best && best.length <= 16) return best;
   }
-  // Pass 3: the inverse cube with a large budget.
-  const inv = solveTwoPhase(invertCubie(geomToCubie(geom)), 10000000, 22);
-  if (inv) consider(inv.slice().reverse().map((m) => ((m / 3) | 0) * 3 + [2, 1, 0][m % 3]));
+  // Two-phase from every rotation, and the inverse cube (the v1 portfolio).
+  for (const R of ROTS) {
+    const viewCubie = geomToCubie(geomFromFacelets(viewString(facelets, R)));
+    const s1 = solveTwoPhase(viewCubie, 150000, 21);
+    if (s1) consider(s1.map((m) => unviewMove(m, R)));
+    const s2 = solveTwoPhase(invertCubie(viewCubie), 150000, 21);
+    if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
+    if (best && best.length <= 16) return best;
+  }
+  const inv = solveTwoPhase(invertCubie(cube), 5000000, 22);
+  if (inv) consider(revInvSeq(inv));
   return best;
 }
 

@@ -19,9 +19,16 @@ whole set of 10 cubes in one deterministic run.
   and on the inverse cube, each with a fixed node budget; the shortest
   *verified* solution wins. Budgets are counted in search nodes, never clocks,
   so two runs write byte-identical output.
+- **G1 sandwich with a meet-in-the-middle finish.** At startup the solver
+  tabulates every subgroup state within 6 moves of solved (148,907 states),
+  keyed by its phase-2 coordinates. The phase-1 search then finishes the
+  moment it lands on one of those states, and a short phase-2 walk from each
+  phase-1 leaf reaches still more of them. This is the route that finds the
+  shortest solutions: it runs first, from each cube axis and the inverse cube,
+  with the two-phase portfolio as backstop.
 
-On the kit's practice set this scores **698,800 / 1,000,000** (house two-phase
-baseline: 564,967), solving all 10 cubes in 16–20 moves, in about 25 seconds
+On the kit's practice set this scores **713,591 / 1,000,000** (house two-phase
+baseline: 564,967), solving all 10 cubes in 16–20 moves, in about 35 seconds
 of the allowed 60.
 
 ## Attribution
