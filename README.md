@@ -25,25 +25,32 @@ whole set of 10 cubes in one deterministic run.
   conjugated by each symmetry and the (shorter) tail found there is mapped
   back. The symmetries are derived from the geometric model itself, as
   active rotations of the solved cube.
-- **An exact twist x flip bound.** Besides the classic slice/flip and
-  slice/twist pruning tables, phase 1 uses a joint (twist, flip) table with
-  the exact distance to the oriented state (4,478,976 entries). Taking the
-  max of the three exact subproblem distances cuts the search tree roughly
-  three-fold on hard cubes.
+- **Exact joint bounds.** Besides the classic slice/flip and slice/twist
+  pruning tables, phase 1 uses a joint (twist, flip) table with the exact
+  distance to the oriented state (4,478,976 entries), and a (FRtoBR, twist)
+  table (25,981,560 entries) giving the exact distance to the *set* of
+  states with the slice home and twist zero — built multi-source from all
+  24 slice permutations, which is what makes it an admissible phase-1
+  bound. Taking the max of the exact subproblem distances cuts the
+  cap-13 search tree roughly three-fold on hard cubes.
 - **A WebAssembly search core.** The phase-1 enumeration, the arrival
   handling and every table build (pruning BFSs and the meet-in-the-middle
   table) run in a small embedded WASM module whose tables and cubie states
   live in raw linear memory — no managed arrays in the hot path. The host
   builds only the coordinate move tables and hands them over.
-- **Portfolio order.** Sandwich first on the cube and its inverse, then on
-  the other two axis views and their inverses, each with a fixed node
-  budget; the classic two-phase portfolio remains as a backstop. Budgets are
-  counted in search nodes, never clocks, so two runs write byte-identical
-  output.
+- **Portfolio order.** Cap-12 sandwich stages on the cube and its inverse,
+  cap-12 axis views, then a cap-13 sweep over all six axis/inverse views
+  for stubborn cubes, with an early stop as soon as a stage finds a
+  16-move solution. Per-cube and global node caps keep one hard cube from
+  starving the rest; the classic two-phase portfolio remains as a backstop.
+  Budgets are counted in search nodes, never clocks, so two runs write
+  byte-identical output.
 
-On the kit's practice set this scores **745,064 / 1,000,000** (house two-phase
-baseline: 564,967), solving all 10 cubes in 16–20 moves, in about 43 seconds
-of the allowed 60.
+On the kit's practice set this scores **811,183 / 1,000,000** (house two-phase
+baseline: 564,967), solving all 10 cubes in 15–20 moves (four of them
+optimally). Four cubes are solved at their proven optimum; the deepest
+searches run at a phase-1 cap of 13 instead of 12, which is where the
+remaining wins were hiding.
 
 ## Attribution
 
