@@ -15,20 +15,34 @@ whole set of 10 cubes in one deterministic run.
   the cube into the subgroup ⟨U, D, R2, F2, L2, B2⟩, phase 2 finishes inside it.
   Coordinates (twist, flip, FRtoBR, URFtoDLF, URtoDF) and their move and pruning
   tables are built at startup from representative states.
-- **Many viewpoints.** The same search runs from all 24 rotations of the cube
-  and on the inverse cube, each with a fixed node budget; the shortest
-  *verified* solution wins. Budgets are counted in search nodes, never clocks,
-  so two runs write byte-identical output.
 - **G1 sandwich with a meet-in-the-middle finish.** At startup the solver
   tabulates every subgroup state within 6 moves of solved (148,907 states),
   keyed by its phase-2 coordinates. The phase-1 search then finishes the
   moment it lands on one of those states, and a short phase-2 walk from each
-  phase-1 leaf reaches still more of them. This is the route that finds the
-  shortest solutions: it runs first, from each cube axis and the inverse cube,
-  with the two-phase portfolio as backstop.
+  phase-1 leaf reaches still more of them.
+- **Symmetry orbit lookups.** Each phase-1 arrival is also looked up under
+  all 8 proper rotations that preserve the U/D axis: the arrival state is
+  conjugated by each symmetry and the (shorter) tail found there is mapped
+  back. The symmetries are derived from the geometric model itself, as
+  active rotations of the solved cube.
+- **An exact twist x flip bound.** Besides the classic slice/flip and
+  slice/twist pruning tables, phase 1 uses a joint (twist, flip) table with
+  the exact distance to the oriented state (4,478,976 entries). Taking the
+  max of the three exact subproblem distances cuts the search tree roughly
+  three-fold on hard cubes.
+- **A WebAssembly search core.** The phase-1 enumeration, the arrival
+  handling and every table build (pruning BFSs and the meet-in-the-middle
+  table) run in a small embedded WASM module whose tables and cubie states
+  live in raw linear memory — no managed arrays in the hot path. The host
+  builds only the coordinate move tables and hands them over.
+- **Portfolio order.** Sandwich first on the cube and its inverse, then on
+  the other two axis views and their inverses, each with a fixed node
+  budget; the classic two-phase portfolio remains as a backstop. Budgets are
+  counted in search nodes, never clocks, so two runs write byte-identical
+  output.
 
-On the kit's practice set this scores **713,591 / 1,000,000** (house two-phase
-baseline: 564,967), solving all 10 cubes in 16–20 moves, in about 35 seconds
+On the kit's practice set this scores **745,064 / 1,000,000** (house two-phase
+baseline: 564,967), solving all 10 cubes in 16–20 moves, in about 43 seconds
 of the allowed 60.
 
 ## Attribution

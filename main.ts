@@ -1,15 +1,10 @@
-// Rubik's Cube solver for make.fun's rubiks-cube-solver-01 (29 November 2026).
-//
-// Strategy: Herbert Kociemba's two-phase algorithm, searched from many viewpoints.
-// The cube is modelled geometrically (cubies as positions plus 3x3 rotation matrices),
-// which gives the parser, the move tables and the verifier from one definition.
-// Coordinates (twist, flip, FRtoBR, URFtoDLF, URtoUL, UBtoDF, URtoDF) and their move
-// and pruning tables are built at startup from representative states, in the style of
-// the classic cubejs coordinates. The search is a deterministic, node-budgeted
-// two-phase IDA: phase 1 drives the cube into the subgroup <U, D, R2, F2, L2, B2>,
-// phase 2 finishes inside it. Every viewpoint (24 rotations, and the inverse cube)
-// is tried with a fixed node budget, and the shortest verified solution wins.
-// No clocks, no randomness: two runs write the same bytes.
+// Rubik's cube solver — G1-sandwich portfolio with a WASM search core.
+// A phase-1 IDA* (slice/flip, slice/twist and twist x flip exact-distance bounds)
+// enumerates prefixes into the G1 subgroup; arrivals are finished through an
+// orbit of meet-in-the-middle tables under the 8 UD-axis symmetries, plus a
+// short phase-2 walk. The hot search and all table construction run in an
+// embedded WebAssembly module (raw-memory tables); the portfolio also runs
+// the sandwich on the inverse cube and on the other two axis views.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -360,7 +355,8 @@ const N_TWIST = 2187, N_FLIP = 2048, N_FRTOBR = 11880, N_SLICE = 495;
 const N_URFTODLF = 20160, N_URTODF = 20160, N_URTOUL = 1320, N_UBTODF = 1320;
 let MT = null; // move tables
 let PT = null; // pruning tables
-function buildTables() {
+
+function buildMoveTables() {
   if (MT) return;
   const twist = moveTable(N_TWIST, twistRep, (c) => twistOf(c.co));
   const flip = moveTable(N_FLIP, flipRep, (c) => flipOf(c.eo));
@@ -399,6 +395,10 @@ function buildTables() {
     }
   }
   MT = { twist, flip, frtobr, urftodlf, urtodf, merge };
+}
+
+function buildPruningTables() {
+  if (PT) return;
   // Pruning tables: breadth-first distances from the solved coordinate.
   const bfs = (size, start, next) => {
     const dist = new Uint8Array(size).fill(255);
@@ -464,6 +464,7 @@ function buildTables() {
   });
   PT = { sliceFlip, sliceTwist, sliceURFtoDLFParity, sliceURtoDFParity };
 }
+
 
 // ---------------------------------------------------------------- two-phase search
 const MOVES2_LIST = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16];
@@ -560,11 +561,7 @@ function solveTwoPhase(cube, nodeBudget, maxLength) {
 }
 
 
-// ------------------------------------------------- G1 sandwich + MITM finish
-// The meet-in-the-middle table: every subgroup state within 6 moves of solved,
-// keyed by its phase-2 coordinates, with a shortest solving sequence. A
-// phase-1 path that lands on one of these states finishes immediately; a
-// short phase-2 walk from a phase-1 leaf reaches still more of them.
+
 function applyMoveC(st, m) {
   const nc = multiplyCorners(st, m), ne = multiplyEdges(st, m);
   return { cp: nc.cp, co: nc.co, ep: ne.ep, eo: ne.eo };
@@ -572,109 +569,6 @@ function applyMoveC(st, m) {
 const SOLVED_CUBIE = { cp: ID_CP.slice(), co: Z_CO.slice(), ep: ID_EP.slice(), eo: Z_EO.slice() };
 const invMoveOf = (m) => ((m / 3) | 0) * 3 + [2, 1, 0][m % 3];
 const revInvSeq = (seq) => seq.slice().reverse().map(invMoveOf);
-function g1KeyOf(st) {
-  const urtodf = MT.merge[permCoord(st.ep, 0, 2) * N_UBTODF + permCoord(st.ep, 3, 5)];
-  if (urtodf < 0) return -1;
-  return ((permCoord(st.cp, 0, 5) * N_URTODF + urtodf) * 24 + permCoord(st.ep, 8, 11) % 24) * 2 + cornerParityOf(st.cp);
-}
-const g1KeyFromCoords = (urftodlf, urtodf, slicePerm, parity) =>
-  ((urftodlf * N_URTODF + urtodf) * 24 + slicePerm) * 2 + parity;
-let MITM = null;
-function buildMitm() {
-  if (MITM) return MITM;
-  MITM = new Map();
-  const path = [];
-  function dfs(st, flip, twist, frtobr, depth, target, last) {
-    if (depth === target) {
-      if (flip === 0 && twist === 0 && ((frtobr / 24) | 0) === 494) {
-        const key = g1KeyOf(st);
-        if (key >= 0 && !MITM.has(key)) MITM.set(key, { len: depth, solve: revInvSeq(path.slice()) });
-      }
-      return;
-    }
-    for (const m of NEXT1[last]) {
-      path.push(m);
-      dfs(applyMoveC(st, m), MT.flip[flip * 18 + m], MT.twist[twist * 18 + m], MT.frtobr[frtobr * 18 + m], depth + 1, target, (m / 3) | 0);
-      path.pop();
-    }
-  }
-  for (let d = 0; d <= 6; d++) dfs(SOLVED_CUBIE, 0, 0, 494 * 24, 0, d, 6);
-  return MITM;
-}
-
-// Best sandwich solution for cubie state `cube` with total length at most
-// maxTotal, within a deterministic node budget; null when none is found.
-function solveSandwich(cube, maxTotal, nodeBudget) {
-  buildTables(); buildMitm();
-  const SF = PT.sliceFlip, ST = PT.sliceTwist, SUDP = PT.sliceURtoDFParity, SUDLP = PT.sliceURFtoDLFParity;
-  const TF = MT.flip, TT = MT.twist, TFR = MT.frtobr, TUDF = MT.urtodf, TUDL = MT.urftodlf;
-  const path = new Int8Array(64);
-  let spent = 0, stop = false, best = null, bestLen = maxTotal + 1;
-
-  function phase2Look(depth, maxDepth, urtodf, urftodlf, slicePerm, parity, last, baseLen) {
-    const hit = MITM.get(g1KeyFromCoords(urftodlf, urtodf, slicePerm, parity));
-    if (hit && baseLen + depth + hit.len < bestLen) {
-      best = Array.from(path.subarray(0, baseLen + depth)).concat(hit.solve);
-      bestLen = baseLen + depth + hit.len;
-      if (bestLen <= 15) stop = true;
-      return;
-    }
-    if (depth >= maxDepth || stop) return;
-    const d2 = Math.max(SUDP[(slicePerm * N_URTODF + urtodf) * 2 + parity], SUDLP[(slicePerm * N_URFTODLF + urftodlf) * 2 + parity]);
-    if (d2 > 6 && baseLen + depth + d2 >= bestLen) return;
-    for (const m of NEXT2[last]) {
-      path[baseLen + depth] = m;
-      phase2Look(depth + 1, maxDepth, TUDF[urtodf * 18 + m], TUDL[urftodlf * 18 + m],
-        TFR[(494 * 24 + slicePerm) * 18 + m] % 24, parity ^ (m % 3 === 1 ? 0 : 1), (m / 3) | 0, baseLen);
-      if (stop) return;
-    }
-  }
-
-  function phase1(depth, flip, twist, frtobr, last) {
-    if (stop) return;
-    if (++spent > nodeBudget) { stop = true; return; }
-    const slice = (frtobr / 24) | 0;
-    const d1 = Math.max(SF[slice * N_FLIP + flip], ST[slice * N_TWIST + twist]);
-    if (d1 === 0 && depth < bestLen) {
-      let st = cube;
-      for (let i = 0; i < depth; i++) st = applyMoveC(st, path[i]);
-      const hit = MITM.get(g1KeyOf(st));
-      if (hit && depth + hit.len < bestLen) {
-        best = Array.from(path.subarray(0, depth)).concat(hit.solve);
-        bestLen = depth + hit.len;
-        if (bestLen <= 15) { stop = true; return; }
-      } else if (depth + 1 < bestLen) {
-        const urtodf = MT.merge[permCoord(st.ep, 0, 2) * N_UBTODF + permCoord(st.ep, 3, 5)];
-        if (urtodf >= 0) {
-          phase2Look(0, Math.min(4, bestLen - depth - 1), urtodf, permCoord(st.cp, 0, 5),
-            permCoord(st.ep, 8, 11) % 24, cornerParityOf(st.cp), last, depth);
-          if (stop) return;
-        }
-      }
-    }
-    if (depth >= 12 || depth + d1 >= bestLen) return;
-    if (d1 > 12 - depth) return;
-    for (const m of NEXT1[last]) {
-      path[depth] = m;
-      phase1(depth + 1, TF[flip * 18 + m], TT[twist * 18 + m], TFR[frtobr * 18 + m], (m / 3) | 0);
-      if (stop) return;
-    }
-  }
-  phase1(0, flipOf(cube.eo), twistOf(cube.co), permCoord(cube.ep, 8, 11), 6);
-  return best;
-}
-
-// One representative rotation per cube axis (the subgroup depends only on
-// which physical axis plays the U/D role).
-const AXIS_REPS = (() => {
-  const seen = new Map();
-  for (const R of ROTS) {
-    const img = rotInvApply(R, [0, 1, 0]);
-    const axisKey = img.map(Math.abs).join(',');
-    if (!seen.has(axisKey)) seen.set(axisKey, R);
-  }
-  return [...seen.values()];
-})();
 
 // ---------------------------------------------------------------- viewpoints
 const moveName = (m) => FACES[(m / 3) | 0] + ['', '2', "'"][m % 3];
@@ -684,51 +578,170 @@ function unviewMove(m, R) {
   const nf = FACE_OF_NORMAL[key3(rotInvApply(R, NORMAL[face]))];
   return FACES.indexOf(nf) * 3 + (m % 3);
 }
-function solveFromViews(facelets, geom) {
+// ---------------------------------------------------------- UD-axis symmetries
+function rotMatOf(R) {
+  const e = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const img = e.map((v) => R.apply(v));
+  const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] = img[j][i];
+  return M;
+}
+const ROT_MATS2 = ROTS.map(rotMatOf);
+const rotIndexOf = (M) => ROT_MATS2.findIndex((X) => JSON.stringify(X) === JSON.stringify(M));
+function geomRotateAll(g, R) {
+  const M = rotMatOf(R);
+  const out = { cCub: new Array(8), cRot: new Array(8), eCub: new Array(12), eRot: new Array(12) };
+  for (let i = 0; i < 8; i++) {
+    const j = posIndex(CPOS, matVec(M, CPOS[i]));
+    out.cCub[j] = g.cCub[i];
+    out.cRot[j] = rotIndexOf(matMul(M, ROT_MATS2[g.cRot[i]]));
+  }
+  for (let i = 0; i < 12; i++) {
+    const j = posIndex(EPOS, matVec(M, EPOS[i]));
+    out.eCub[j] = g.eCub[i];
+    out.eRot[j] = rotIndexOf(matMul(M, ROT_MATS2[g.eRot[i]]));
+  }
+  return out;
+}
+function composeState(A, B) {
+  const cp = new Array(8), co = new Array(8), ep = new Array(12), eo = new Array(12);
+  for (let i = 0; i < 8; i++) { cp[i] = A.cp[B.cp[i]]; co[i] = (A.co[B.cp[i]] + B.co[i]) % 3; }
+  for (let i = 0; i < 12; i++) { ep[i] = A.ep[B.ep[i]]; eo[i] = (A.eo[B.ep[i]] + B.eo[i]) % 2; }
+  return { cp, co, ep, eo };
+}
+const eqState = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const SYMS = [];
+for (const R of ROTS) {
+  const img = rotInvApply(R, [0, 1, 0]);
+  if (Math.abs(img[1]) === 1 && img[0] === 0 && img[2] === 0) {
+    const S = geomToCubie(geomRotateAll(solvedGeom(), R));
+    SYMS.push({ R, S, Sinv: invertCubie(S) });
+  }
+}
+{
+  const effects = [];
+  for (let m = 0; m < 18; m++) effects.push(applyMoveC(SOLVED_CUBIE, m));
+  for (const sym of SYMS) {
+    sym.map = [];
+    for (let m = 0; m < 18; m++) {
+      const target = composeState(sym.S, composeState(effects[m], sym.Sinv));
+      sym.map.push(effects.findIndex((e) => eqState(target, e)));
+    }
+  }
+  for (const sym of SYMS) sym.backMap = SYMS.find((s) => eqState(s.S, sym.Sinv)).map;
+}
+
+// ---------------------------------------------------------------- WASM core
+const OFF = {
+  FLIP_MOVE: 16777216, TWIST_MOVE: 16850944, FR_MOVE: 16929680, URTODF_MOVE: 17357360,
+  URF_MOVE: 18083120, MERGE: 27319544,
+  EFF_CP: 42677752, EFF_CO: 42677896, EFF_EP: 42678040, EFF_EO: 42678256,
+  SYM_S: 42678472, SYM_SINV: 42678856, SYM_BACKMAP: 42679240,
+  NEXT1_CNT: 42679384, NEXT1: 42679392, NEXT2_CNT: 42679504, NEXT2: 42679512,
+  IN_CUBIE: 42679584, OUT_PATH: 42679632, OUT_LEN: 42679696, SPENT: 42679704,
+};
+const WASM_B64 = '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';
+let WEX = null;
+function initWasm() {
+  const bytes = Buffer.from(WASM_B64, 'base64');
+  const mod = new WebAssembly.Module(bytes);
+  const inst = new WebAssembly.Instance(mod, { env: { abort: () => { throw new Error('wasm abort'); } } });
+  WEX = inst.exports;
+  const mem = WEX.memory;
+  mem.grow(Math.ceil((96 * 1024 * 1024 - mem.buffer.byteLength) / 65536));
+  const u8 = new Uint8Array(mem.buffer);
+  const u16 = new Uint16Array(mem.buffer);
+  const i32v = new Int32Array(mem.buffer);
+  const putU16 = (off, table) => { for (let i = 0; i < table.length; i++) u16[(off >> 1) + i] = table[i]; };
+  putU16(OFF.FLIP_MOVE, MT.flip); putU16(OFF.TWIST_MOVE, MT.twist); putU16(OFF.FR_MOVE, MT.frtobr);
+  putU16(OFF.URTODF_MOVE, MT.urtodf); putU16(OFF.URF_MOVE, MT.urftodlf);
+  for (let i = 0; i < MT.merge.length; i++) i32v[(OFF.MERGE >> 2) + i] = MT.merge[i];
+  for (let m = 0; m < 18; m++) {
+    const E = applyMoveC(SOLVED_CUBIE, m);
+    for (let i = 0; i < 8; i++) { u8[OFF.EFF_CP + m * 8 + i] = E.cp[i]; u8[OFF.EFF_CO + m * 8 + i] = E.co[i]; }
+    for (let i = 0; i < 12; i++) { u8[OFF.EFF_EP + m * 12 + i] = E.ep[i]; u8[OFF.EFF_EO + m * 12 + i] = E.eo[i]; }
+  }
+  SYMS.forEach((sym, s) => {
+    const put = (off, C) => {
+      for (let i = 0; i < 8; i++) { u8[off + i] = C.cp[i]; u8[off + 8 + i] = C.co[i]; }
+      for (let i = 0; i < 12; i++) { u8[off + 20 + i] = C.ep[i]; u8[off + 32 + i] = C.eo[i]; }
+    };
+    put(OFF.SYM_S + s * 48, sym.S);
+    put(OFF.SYM_SINV + s * 48, sym.Sinv);
+    for (let m = 0; m < 18; m++) u8[OFF.SYM_BACKMAP + s * 18 + m] = sym.backMap[m];
+  });
+  for (let l = 0; l < 7; l++) {
+    u8[OFF.NEXT1_CNT + l] = NEXT1[l].length;
+    NEXT1[l].forEach((m, i) => { u8[OFF.NEXT1 + l * 15 + i] = m; });
+    u8[OFF.NEXT2_CNT + l] = NEXT2[l].length;
+    NEXT2[l].forEach((m, i) => { u8[OFF.NEXT2 + l * 10 + i] = m; });
+  }
+  for (let i = 0; i < 8; i++) { u8[OFF.IN_CUBIE + i] = SOLVED_CUBIE.cp[i]; u8[OFF.IN_CUBIE + 8 + i] = SOLVED_CUBIE.co[i]; }
+  for (let i = 0; i < 12; i++) { u8[OFF.IN_CUBIE + 20 + i] = SOLVED_CUBIE.ep[i]; u8[OFF.IN_CUBIE + 32 + i] = SOLVED_CUBIE.eo[i]; }
+  WEX.buildAll();
+  return u8;
+}
+let U8 = null;
+function wasmSandwich(cube, budget) {
+  for (let i = 0; i < 8; i++) { U8[OFF.IN_CUBIE + i] = cube.cp[i]; U8[OFF.IN_CUBIE + 8 + i] = cube.co[i]; }
+  for (let i = 0; i < 12; i++) { U8[OFF.IN_CUBIE + 20 + i] = cube.ep[i]; U8[OFF.IN_CUBIE + 32 + i] = cube.eo[i]; }
+  const len = WEX.sandwich(flipOf(cube.eo), twistOf(cube.co), permCoord(cube.ep, 8, 11), 20, budget);
+  if (len < 0) return null;
+  const out = [];
+  for (let i = 0; i < len; i++) out.push(U8[OFF.OUT_PATH + i]);
+  return out;
+}
+
+// ---------------------------------------------------------------- portfolio
+const AXIS_REPS = (() => {
+  const seen = new Map();
+  for (const R of ROTS) {
+    const img = rotInvApply(R, [0, 1, 0]);
+    const k = img.map(Math.abs).join(',');
+    if (!seen.has(k)) seen.set(k, R);
+  }
+  return [...seen.values()];
+})();
+function solveCube(facelets, geom) {
   let best = null;
   const consider = (moves) => {
-    if (moves && (!best || moves.length < best.length) && geomSolvedAfter(geom, moves)) best = moves;
+    if (moves && moves.length && (!best || moves.length < best.length) && geomSolvedAfter(geom, moves)) best = moves;
   };
   const cube = geomToCubie(geom);
-  // Sandwich first: it is the only route that has reached optimal lengths.
-  consider(solveSandwich(cube, 20, 14000000));
+  consider(wasmSandwich(cube, 30000000));
   if (best && best.length <= 16) return best;
-  consider(revInvSeq(solveSandwich(invertCubie(cube), 20, 14000000) ?? []));
+  const si = wasmSandwich(invertCubie(cube), 20000000);
+  if (si) consider(revInvSeq(si));
   if (best && best.length <= 16) return best;
-  // Two-phase on the cube as given.
-  consider(solveTwoPhase(cube, 8000000, 22));
-  if (best && best.length <= 16) return best;
-  // Sandwich from the other two axes, both orientations.
-  for (const R of AXIS_REPS.slice(1)) {
-    const viewCubie = geomToCubie(geomFromFacelets(viewString(facelets, R)));
-    const s1 = solveSandwich(viewCubie, 20, 3000000);
-    if (s1) consider(s1.map((m) => unviewMove(m, R)));
-    const s2 = solveSandwich(invertCubie(viewCubie), 20, 3000000);
-    if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
-    if (best && best.length <= 16) return best;
+  if (!(best && best.length <= 17)) {
+    for (const R of AXIS_REPS.slice(1)) {
+      const viewCubie = geomToCubie(geomFromFacelets(viewString(facelets, R)));
+      const s1 = wasmSandwich(viewCubie, 12000000);
+      if (s1) consider(s1.map((m) => unviewMove(m, R)));
+      const s2 = wasmSandwich(invertCubie(viewCubie), 12000000);
+      if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
+      if (best && best.length <= 16) return best;
+    }
   }
-  // Two-phase from every rotation, and the inverse cube (the v1 portfolio).
-  for (const R of ROTS) {
-    const viewCubie = geomToCubie(geomFromFacelets(viewString(facelets, R)));
-    const s1 = solveTwoPhase(viewCubie, 150000, 21);
-    if (s1) consider(s1.map((m) => unviewMove(m, R)));
-    const s2 = solveTwoPhase(invertCubie(viewCubie), 150000, 21);
-    if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
-    if (best && best.length <= 16) return best;
+  if (!best || best.length >= 21) {
+    buildPruningTables();
+    const fb = solveTwoPhase(cube, 8000000, 22);
+    if (fb) consider(fb);
+    const fi = solveTwoPhase(invertCubie(cube), 5000000, 22);
+    if (fi) consider(revInvSeq(fi));
   }
-  const inv = solveTwoPhase(invertCubie(cube), 5000000, 22);
-  if (inv) consider(revInvSeq(inv));
   return best;
 }
 
 // ---------------------------------------------------------------- main
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-buildTables();
+buildMoveTables();
+U8 = initWasm();
 for (const id of readdirSync(I).sort()) {
   const facelets = readFileSync(join(I, id, 'cube.txt'), 'utf8').trim();
   const geom = geomFromFacelets(facelets);
-  const best = solveFromViews(facelets, geom);
+  const best = solveCube(facelets, geom);
   mkdirSync(join(O, id), { recursive: true });
   writeFileSync(join(O, id, 'solution.txt'), best ? best.map(moveName).join(' ') + '\n' : '\n');
 }
