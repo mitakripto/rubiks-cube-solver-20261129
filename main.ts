@@ -4,7 +4,7 @@
 // through an orbit of meet-in-the-middle tables under the 8 UD-axis
 // symmetries, plus a short phase-2 walk. The portfolio runs cap-12 stages,
 // then cap-12 axis views, then a cap-13 sweep over all six axis/inverse views
-// for stubborn cubes. If the whole portfolio finishes cheaply (<= 430M nodes),
+// for stubborn cubes. If the whole portfolio finishes cheaply (<= 380M nodes),
 // one gated cap-14 shot is spent on the worst remaining cube. All search and
 // table construction run in an embedded
 // WebAssembly module (raw linear memory); budgets are node counts, so runs
@@ -723,9 +723,9 @@ function solveCube(facelets, geom) {
   const bl = () => (best ? best.length : 99);
   const cube = geomToCubie(geom);
   const icube = invertCubie(cube);
-  consider(sw(cube, 30000000, 12, 15));
+  consider(sw(cube, 20000000, 12, 15));
   if (bl() <= 16) return best;
-  const si = sw(icube, 20000000, 12, 15);
+  const si = sw(icube, 16000000, 12, 15);
   if (si) consider(revInvSeq(si));
   if (bl() <= 16) return best;
   const views = [];
@@ -747,22 +747,22 @@ function solveCube(facelets, geom) {
   }
   if (bl() >= 18 && GNODES < 520000000) {
     const sweep = [
-      { c: invertCubie(views[1].vc), b: 42000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[1].R)) },
-      { c: views[0].vc, b: 50000000, map: (m) => m.map((x) => unviewMove(x, views[0].R)) },
-      { c: icube, b: 80000000, map: (m) => revInvSeq(m) },
-      { c: invertCubie(views[0].vc), b: 50000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[0].R)) },
-      { c: views[1].vc, b: 50000000, map: (m) => m.map((x) => unviewMove(x, views[1].R)) },
-      { c: cube, b: 50000000, map: (m) => m },
+      { c: invertCubie(views[1].vc), b: 30000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[1].R)) },
+      { c: views[0].vc, b: 45000000, map: (m) => m.map((x) => unviewMove(x, views[0].R)) },
+      { c: icube, b: 72000000, map: (m) => revInvSeq(m) },
+      { c: invertCubie(views[0].vc), b: 40000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[0].R)) },
+      { c: views[1].vc, b: 40000000, map: (m) => m.map((x) => unviewMove(x, views[1].R)) },
+      { c: cube, b: 40000000, map: (m) => m },
     ];
     let sweepSpent = GNODES;
     for (const v of sweep) {
-      if (bl() <= 16 || GNODES >= 520000000 || GNODES - sweepSpent >= 170000000 || cubeSpend() >= 175000000) break;
+      if (bl() <= 16 || GNODES >= 520000000 || GNODES - sweepSpent >= 165000000 || cubeSpend() >= 175000000) break;
       const s = sw(v.c, v.b, 13, 16);
       if (s) consider(v.map(s));
     }
   }
   if (bl() >= 18 && stageOpen(520000000)) {
-    const s = sw(icube, 80000000, 13, 16);
+    const s = sw(icube, 72000000, 13, 16);
     if (s) consider(revInvSeq(s));
   }
   if (!best) {
@@ -788,12 +788,12 @@ for (const id of readdirSync(I).sort()) {
   results.push({ id, facelets, geom, best });
 }
 // Desperation stage (v5): only when the main portfolio finished cheaply
-// (global nodes <= 430M, i.e. real time slack) — one cap-14 shot at the
+// (global nodes <= 380M, i.e. real time slack) — one cap-14 shot at the
 // worst remaining cube (>= 19, shortest first) on its first axis view.
 // Offline hunts: cap-14 is a money pit in general (250M buys nothing on
 // most views), but axis-1 cap-14 did produce the one known 19 -> 17 win
 // at 172.7M nodes, so a single gated shot is positive expected value.
-if (GNODES <= 430000000) {
+if (GNODES <= 380000000) {
   let worst = null;
   for (const r of results) {
     const len = r.best ? r.best.length : 99;

@@ -43,9 +43,12 @@ whole set of 10 cubes in one deterministic run.
   for stubborn cubes, with an early stop as soon as a stage finds a
   16-move solution. Per-cube and global node caps keep one hard cube from
   starving the rest; the classic two-phase portfolio remains as a backstop.
-  If the whole portfolio finishes cheaply, one gated cap-14 shot is spent
-  on the worst remaining cube — on this practice set that shot is worth a
-  further 12,422 points when it fires (823,605). Budgets are counted in
+  If the whole portfolio finishes cheaply (<= 380M nodes), one gated
+  cap-14 shot is spent on the worst remaining cube — on this practice set
+  that shot is worth a further 12,422 points when it fires (823,605).
+  Stage budgets were trimmed against per-stage measurements so that every
+  winning call keeps its proven headroom while hopeless calls cost less:
+  the practice total is 594.6M search nodes. Budgets are counted in
   search nodes, never clocks, so two runs write byte-identical output.
 
 On the kit's practice set this scores **811,183 / 1,000,000** (house two-phase
