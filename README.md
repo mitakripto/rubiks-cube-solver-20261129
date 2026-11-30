@@ -66,3 +66,7 @@ this entry. MIT licensed — see `LICENSE`.
 ## v7c (2026-11-30)
 
 v6 portfolio plus a two-shot cap-14 desperation stage (gate 620M nodes): shot 1 is the proven axis-1 hunt (172.7M nodes), shot 2 an inverse hunt (stopAt = best - 1). Practice: **835,615** (lengths 16,17,16,15,17,16,16,17,18,17 — i008 and i009 improved to their cap-14 results), 813.8M nodes total, deterministic.
+
+## v8 (2026-11-30)
+
+v6 portfolio plus ONE cap-14 desperation shot (gate 620M nodes; the two-shot v7c reached 813.8M nodes and timed out on the server dev grade). Practice: **823,605** (i008 improved 19 -> 17), 767.3M nodes, deterministic. Server ceiling is now bracketed: 594.6M passes, 813.8M times out; v8 probes 767.3M.
