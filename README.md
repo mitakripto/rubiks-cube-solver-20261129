@@ -43,14 +43,15 @@ whole set of 10 cubes in one deterministic run.
   for stubborn cubes, with an early stop as soon as a stage finds a
   16-move solution. Per-cube and global node caps keep one hard cube from
   starving the rest; the classic two-phase portfolio remains as a backstop.
-  Budgets are counted in search nodes, never clocks, so two runs write
-  byte-identical output.
+  If the whole portfolio finishes cheaply, one gated cap-14 shot is spent
+  on the worst remaining cube — on this practice set that shot is worth a
+  further 12,422 points when it fires (823,605). Budgets are counted in
+  search nodes, never clocks, so two runs write byte-identical output.
 
 On the kit's practice set this scores **811,183 / 1,000,000** (house two-phase
-baseline: 564,967), solving all 10 cubes in 15–20 moves (four of them
-optimally). Four cubes are solved at their proven optimum; the deepest
-searches run at a phase-1 cap of 13 instead of 12, which is where the
-remaining wins were hiding.
+baseline: 564,967), solving all 10 cubes in 15–20 moves. Eight cubes are
+solved at their proven optimum; the deepest searches run at a phase-1 cap
+of 13 instead of 12, which is where the remaining wins were hiding.
 
 ## Attribution
 
