@@ -732,14 +732,16 @@ function solveCube(facelets, geom) {
   for (const R of AXIS_REPS.slice(1)) views.push({ R, vc: geomToCubie(geomFromFacelets(viewString(facelets, R))) });
   if (bl() >= 18) {
     const entered = bl();
+    let vi2 = 0;
     for (const { R, vc } of views) {
+      const firstView = vi2++ === 0;
       if (!stageOpen(615000000)) break;
       const s1 = sw(vc, 12000000, 12, 15);
       if (s1) consider(s1.map((m) => unviewMove(m, R)));
       if (bl() <= 16) return best;
       if (entered >= 19 && bl() <= 17) break;
       if (!stageOpen(615000000)) break;
-      const s2 = sw(invertCubie(vc), 12000000, 12, 15);
+      const s2 = sw(invertCubie(vc), firstView ? 12000000 : 0, 12, 15);
       if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
       if (bl() <= 16) return best;
       if (entered >= 19 && bl() <= 17) break;
@@ -749,21 +751,13 @@ function solveCube(facelets, geom) {
     const sweep = [
       { c: invertCubie(views[1].vc), b: 30000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[1].R)) },
       { c: views[0].vc, b: 45000000, map: (m) => m.map((x) => unviewMove(x, views[0].R)) },
-      { c: icube, b: 72000000, map: (m) => revInvSeq(m) },
-      { c: invertCubie(views[0].vc), b: 40000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[0].R)) },
-      { c: views[1].vc, b: 40000000, map: (m) => m.map((x) => unviewMove(x, views[1].R)) },
-      { c: cube, b: 40000000, map: (m) => m },
     ];
     let sweepSpent = GNODES;
     for (const v of sweep) {
-      if (bl() <= 16 || GNODES >= 520000000 || GNODES - sweepSpent >= 165000000 || cubeSpend() >= 175000000) break;
+      if (bl() <= 16 || GNODES >= 520000000 || GNODES - sweepSpent >= 80000000 || cubeSpend() >= 175000000) break;
       const s = sw(v.c, v.b, 13, 16);
       if (s) consider(v.map(s));
     }
-  }
-  if (bl() >= 18 && stageOpen(520000000)) {
-    const s = sw(icube, 72000000, 13, 16);
-    if (s) consider(revInvSeq(s));
   }
   if (!best) {
     buildPruningTables();
@@ -787,11 +781,10 @@ for (const id of readdirSync(I).sort()) {
   const best = solveCube(facelets, geom);
   results.push({ id, facelets, geom, best });
 }
-// Desperation stage (v11): only on draws cheap enough that the whole run
-// stays under the proven server budget (594.6M nodes scored; 641.2M timed
-// out). Gate 470M + a 120M inverse cap-14 shot (stopAt = best - 1) keeps
-// the worst case at 590M. Measured: 46.5M nodes for a 20 -> 18 win on the
-// practice i009 when the portfolio affords it.
+// Desperation stage (v12): only on draws cheap enough that the whole run
+// stays near the one workload the server has scored (594.6M nodes). Gate
+// 470M + a 120M inverse cap-14 shot (stopAt = best - 1); measured 46.5M
+// nodes for a 20 -> 18 win on the practice i009 when affordable.
 if (GNODES <= 470000000) {
   const targets = results.filter((r) => (r.best ? r.best.length : 99) >= 19)
     .sort((a, b) => (b.best ? b.best.length : 99) - (a.best ? a.best.length : 99));

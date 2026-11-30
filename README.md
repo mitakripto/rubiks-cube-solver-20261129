@@ -78,3 +78,7 @@ v6 portfolio plus a cheap-first desperation stage: shot A is an inverse cap-14 h
 ## v11 (2026-11-30)
 
 Defensive hardening of v6 after the server dev grades bracketed the 60 s budget between 594.6M nodes (v6, scored) and 641.2M (v9, timeout): P2 stage ceiling 700M -> 615M nodes (v6s guard-shaped worst case was ~748M), and the desperation stage is now a single inverse cap-14 shot gated at 470M nodes (worst case 590M). Practice output is byte-identical to v6: **811,183** at 594,628,164 nodes.
+
+## v12 (2026-11-30)
+
+Safety-first portfolio after the identical-workload v11 timed out on a slower evening grader: P2 drops its 4th call, the sweep keeps only the ax2i (30M) and ax1 (45M) calls, P4 is removed, and the desperation shot is re-gated to cheap draws. Practice: **793,368** (i006 loses its inverse-sweep win) at 561.6M nodes — a smaller, faster workload than v6 in exchange for score, bought for final-run survival margin.
