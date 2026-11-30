@@ -82,3 +82,7 @@ Defensive hardening of v6 after the server dev grades bracketed the 60 s budget 
 ## v12 (2026-11-30)
 
 Safety-first portfolio after the identical-workload v11 timed out on a slower evening grader: P2 drops its 4th call, the sweep keeps only the ax2i (30M) and ax1 (45M) calls, P4 is removed, and the desperation shot is re-gated to cheap draws. Practice: **793,368** (i006 loses its inverse-sweep win) at 561.6M nodes — a smaller, faster workload than v6 in exchange for score, bought for final-run survival margin.
+
+## v13 (2026-11-30)
+
+Lightest portfolio yet, built after three straight evening-grader timeouts (v9 641M, v11 595M, v12 562M nodes): P2 and P4 removed, the sweep keeps ax2i/ax1/inv under a 320M entry guard. Practice: **746,379** at 492.0M nodes. Submitted as a ceiling probe: if it scores on the degraded evening grader it becomes the safety candidate for the final pin.
