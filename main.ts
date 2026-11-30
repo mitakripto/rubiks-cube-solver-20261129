@@ -733,12 +733,12 @@ function solveCube(facelets, geom) {
   if (bl() >= 18) {
     const entered = bl();
     for (const { R, vc } of views) {
-      if (!stageOpen(700000000)) break;
+      if (!stageOpen(615000000)) break;
       const s1 = sw(vc, 12000000, 12, 15);
       if (s1) consider(s1.map((m) => unviewMove(m, R)));
       if (bl() <= 16) return best;
       if (entered >= 19 && bl() <= 17) break;
-      if (!stageOpen(700000000)) break;
+      if (!stageOpen(615000000)) break;
       const s2 = sw(invertCubie(vc), 12000000, 12, 15);
       if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
       if (bl() <= 16) return best;
@@ -787,14 +787,12 @@ for (const id of readdirSync(I).sort()) {
   const best = solveCube(facelets, geom);
   results.push({ id, facelets, geom, best });
 }
-// Desperation stage (v9): the server dev grade brackets its 60 s budget
-// between v6 (594.6M nodes, scored) and v8 (767.3M, timeout), so this
-// stage buys the cheapest proven improvement first. Shot A is an inverse
-// cap-14 hunt on the longest cube >= 19 with stopAt = best - 1: measured
-// at 46.5M nodes for a 20 -> 18 win on the practice i009. Shot B, only
-// when the whole run is still cheap (<= 520M nodes), is the proven axis-1
-// cap-14 hunt (19 -> 17 at 172.7M) on the next cube >= 19.
-if (GNODES <= 620000000) {
+// Desperation stage (v11): only on draws cheap enough that the whole run
+// stays under the proven server budget (594.6M nodes scored; 641.2M timed
+// out). Gate 470M + a 120M inverse cap-14 shot (stopAt = best - 1) keeps
+// the worst case at 590M. Measured: 46.5M nodes for a 20 -> 18 win on the
+// practice i009 when the portfolio affords it.
+if (GNODES <= 470000000) {
   const targets = results.filter((r) => (r.best ? r.best.length : 99) >= 19)
     .sort((a, b) => (b.best ? b.best.length : 99) - (a.best ? a.best.length : 99));
   if (targets.length) {
@@ -803,16 +801,6 @@ if (GNODES <= 620000000) {
     if (s) {
       const mapped = revInvSeq(s);
       if (mapped.length < (t0.best ? t0.best.length : 99) && geomSolvedAfter(t0.geom, mapped)) t0.best = mapped;
-    }
-    const t1 = targets.find((r) => (r.best ? r.best.length : 99) >= 19);
-    if (t1 && GNODES <= 520000000) {
-      const R = AXIS_REPS[1];
-      const vc = geomToCubie(geomFromFacelets(viewString(t1.facelets, R)));
-      const s2 = sw(vc, 175000000, 14, (t1.best ? t1.best.length : 20) - 2);
-      if (s2) {
-        const mapped = s2.map((m) => unviewMove(m, R));
-        if (mapped.length < (t1.best ? t1.best.length : 99) && geomSolvedAfter(t1.geom, mapped)) t1.best = mapped;
-      }
     }
   }
 }

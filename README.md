@@ -74,3 +74,7 @@ v6 portfolio plus ONE cap-14 desperation shot (gate 620M nodes; the two-shot v7c
 ## v9 (2026-11-30)
 
 v6 portfolio plus a cheap-first desperation stage: shot A is an inverse cap-14 hunt (stopAt = best - 1, 120M budget) on the longest cube >= 19 — measured 46.5M nodes for the practice i009 20 -> 18; shot B (only if the run is still <= 520M nodes) is the axis-1 cap-14 hunt. Practice: **823,193**, 641.2M nodes total (v8 at 767.3M timed out on the server; v6 at 594.6M scored), deterministic.
+
+## v11 (2026-11-30)
+
+Defensive hardening of v6 after the server dev grades bracketed the 60 s budget between 594.6M nodes (v6, scored) and 641.2M (v9, timeout): P2 stage ceiling 700M -> 615M nodes (v6s guard-shaped worst case was ~748M), and the desperation stage is now a single inverse cap-14 shot gated at 470M nodes (worst case 590M). Practice output is byte-identical to v6: **811,183** at 594,628,164 nodes.
