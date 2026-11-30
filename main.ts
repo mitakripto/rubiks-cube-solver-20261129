@@ -787,22 +787,32 @@ for (const id of readdirSync(I).sort()) {
   const best = solveCube(facelets, geom);
   results.push({ id, facelets, geom, best });
 }
-// Desperation stage (v8): one cap-14 axis-1 shot at the worst cube >= 19,
-// gated at 620M nodes. The v6 portfolio ends at ~595M nodes on practice, so
-// the shot fires there (i008 class: 19 -> 17 at 172.7M nodes). A second
-// shot (v7c) pushed the total to 813.8M nodes and timed out on the server,
-// so the live budget keeps exactly one shot.
+// Desperation stage (v9): the server dev grade brackets its 60 s budget
+// between v6 (594.6M nodes, scored) and v8 (767.3M, timeout), so this
+// stage buys the cheapest proven improvement first. Shot A is an inverse
+// cap-14 hunt on the longest cube >= 19 with stopAt = best - 1: measured
+// at 46.5M nodes for a 20 -> 18 win on the practice i009. Shot B, only
+// when the whole run is still cheap (<= 520M nodes), is the proven axis-1
+// cap-14 hunt (19 -> 17 at 172.7M) on the next cube >= 19.
 if (GNODES <= 620000000) {
   const targets = results.filter((r) => (r.best ? r.best.length : 99) >= 19)
-    .sort((a, b) => (a.best ? a.best.length : 99) - (b.best ? b.best.length : 99));
+    .sort((a, b) => (b.best ? b.best.length : 99) - (a.best ? a.best.length : 99));
   if (targets.length) {
     const t0 = targets[0];
-    const R = AXIS_REPS[1];
-    const vc = geomToCubie(geomFromFacelets(viewString(t0.facelets, R)));
-    const s = sw(vc, 175000000, 14, (t0.best ? t0.best.length : 20) - 2);
+    const s = sw(invertCubie(geomToCubie(t0.geom)), 120000000, 14, (t0.best ? t0.best.length : 20) - 1);
     if (s) {
-      const mapped = s.map((m) => unviewMove(m, R));
+      const mapped = revInvSeq(s);
       if (mapped.length < (t0.best ? t0.best.length : 99) && geomSolvedAfter(t0.geom, mapped)) t0.best = mapped;
+    }
+    const t1 = targets.find((r) => (r.best ? r.best.length : 99) >= 19);
+    if (t1 && GNODES <= 520000000) {
+      const R = AXIS_REPS[1];
+      const vc = geomToCubie(geomFromFacelets(viewString(t1.facelets, R)));
+      const s2 = sw(vc, 175000000, 14, (t1.best ? t1.best.length : 20) - 2);
+      if (s2) {
+        const mapped = s2.map((m) => unviewMove(m, R));
+        if (mapped.length < (t1.best ? t1.best.length : 99) && geomSolvedAfter(t1.geom, mapped)) t1.best = mapped;
+      }
     }
   }
 }
