@@ -62,3 +62,7 @@ The two-phase algorithm is Herbert Kociemba's; the coordinate definitions
 follow the classic cubejs formulation of it. The implementation here is
 original: the geometric model, table construction and search were written for
 this entry. MIT licensed — see `LICENSE`.
+
+## v7c (2026-11-30)
+
+v6 portfolio plus a two-shot cap-14 desperation stage (gate 620M nodes): shot 1 is the proven axis-1 hunt (172.7M nodes), shot 2 an inverse hunt (stopAt = best - 1). Practice: **835,615** (lengths 16,17,16,15,17,16,16,17,18,17 — i008 and i009 improved to their cap-14 results), 813.8M nodes total, deterministic.
