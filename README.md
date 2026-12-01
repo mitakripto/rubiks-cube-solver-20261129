@@ -102,3 +102,7 @@ v15 + one gated inverse cap-14 desperation shot (120M budget, stopAt best-1, gat
 ## v17 (2026-12-01)
 
 v15 + sweep guards raised 250M/280M -> 320M/320M. Practice: **762,879** at 393.2M nodes (i007 20 -> 16 via the ax2i sweep, +10.2M nodes). Diagnosis: i007 starved not by the sweep entry guard but by the in-loop GNODES >= 280M break — its sweep entry sits at 282.7M. If it scores, pin v17 over v15; if timeout, v15 stays pinned.
+
+## v18 (2026-12-01)
+
+v17 portfolio on solverD: the FRT pruning table is built on the C4 (UD-rotation) quotient — a canonical-key table (CANON) plus a BFS over 6.50M canonical cells instead of 25.98M. Verified: node count identical to v17 (393,243,473), practice identical (762,879), init 11.6 s -> 7.6 s (bFR 8.3 s -> 4.2 s). Same score as v17 with ~4 s more wall-clock margin. If it scores, pin v18 over v17.
