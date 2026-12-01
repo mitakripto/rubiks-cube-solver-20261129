@@ -730,16 +730,18 @@ function solveCube(facelets, geom) {
   if (bl() <= 16) return best;
   const views = [];
   for (const R of AXIS_REPS.slice(1)) views.push({ R, vc: geomToCubie(geomFromFacelets(viewString(facelets, R))) });
-  if (bl() >= 99) {
+  if (bl() >= 18) {
     const entered = bl();
+    let vi2 = 0;
     for (const { R, vc } of views) {
-      if (!stageOpen(700000000)) break;
+      const firstView = vi2++ === 0;
+      if (!stageOpen(615000000)) break;
       const s1 = sw(vc, 12000000, 12, 15);
       if (s1) consider(s1.map((m) => unviewMove(m, R)));
       if (bl() <= 16) return best;
       if (entered >= 19 && bl() <= 17) break;
-      if (!stageOpen(700000000)) break;
-      const s2 = sw(invertCubie(vc), 12000000, 12, 15);
+      if (!stageOpen(615000000)) break;
+      const s2 = sw(invertCubie(vc), firstView ? 12000000 : 0, 12, 15);
       if (s2) consider(revInvSeq(s2).map((m) => unviewMove(m, R)));
       if (bl() <= 16) return best;
       if (entered >= 19 && bl() <= 17) break;

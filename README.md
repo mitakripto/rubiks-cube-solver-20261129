@@ -90,3 +90,7 @@ Lightest portfolio yet, built after three straight evening-grader timeouts (v9 6
 ## v14 (2026-12-01)
 
 Floor portfolio after v13 (492M nodes) also timed out on the morning grader: P1 trimmed to 14M/10M (stopAt 16), one ax2i-only sweep call under a 250M guard, no P2/P4/desperation. Practice: **718,606** at 294.5M nodes (wall 37.2 s local), deterministic, worst case guard-bounded at ~285M. Last-resort safety-pin candidate: if it scores, it is the safest scored entry we have; if it times out too, the final pin stays v6.
+
+## v15 (2026-12-01)
+
+v14 plus a 3-call P2 stage (the 4th P2 call never won on practice). Practice: **740,829** at 383.1M nodes (v14: 718,606 @ 294.5M). Probe: if it scores on the current grader, it replaces v14 as the pin (better score, still ~110M below the lowest workload that timed out, 492M); if it times out, v14 stays pinned.
