@@ -106,3 +106,7 @@ v15 + sweep guards raised 250M/280M -> 320M/320M. Practice: **762,879** at 393.2
 ## v18 (2026-12-01)
 
 v17 portfolio on solverD: the FRT pruning table is built on the C4 (UD-rotation) quotient — a canonical-key table (CANON) plus a BFS over 6.50M canonical cells instead of 25.98M. Verified: node count identical to v17 (393,243,473), practice identical (762,879), init 11.6 s -> 7.6 s (bFR 8.3 s -> 4.2 s). Same score as v17 with ~4 s more wall-clock margin. If it scores, pin v18 over v17.
+
+## v19 (2026-12-01, probe for Wed quota)
+
+v18 + the sweep gains a second call (axis-1 view, 45M) for early cubes only (sweep entry < 200M nodes), sweep guards raised to 400M. Practice: **793,368** at 465.0M nodes (i004 20 -> 15, i007 win preserved), deterministic, init 7.6 s. Server wall estimate ~62 s on the slow grader — a probe for Wed morning fresh quota; pin only if it scores, otherwise v18 stays.

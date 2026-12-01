@@ -751,13 +751,15 @@ function solveCube(facelets, geom) {
       if (entered >= 19 && bl() <= 17) break;
     }
   }
-  if (bl() >= 19 && GNODES < 320000000) {
+  if (bl() >= 19 && GNODES < 400000000) {
+    const early = GNODES < 200000000;
     const sweep = [
       { c: invertCubie(views[1].vc), b: 30000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[1].R)) },
     ];
+    if (early) sweep.push({ c: views[0].vc, b: 45000000, map: (m) => m.map((x) => unviewMove(x, views[0].R)) });
     let sweepSpent = GNODES;
     for (const v of sweep) {
-      if (bl() <= 16 || GNODES >= 320000000 || GNODES - sweepSpent >= 35000000 || cubeSpend() >= 175000000) break;
+      if (bl() <= 16 || GNODES >= 400000000 || GNODES - sweepSpent >= (early ? 90000000 : 35000000) || cubeSpend() >= 175000000) break;
       const s = sw(v.c, v.b, 13, 16);
       if (s) consider(v.map(s));
     }
