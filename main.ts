@@ -747,13 +747,13 @@ function solveCube(facelets, geom) {
       if (entered >= 19 && bl() <= 17) break;
     }
   }
-  if (bl() >= 19 && GNODES < 250000000) {
+  if (bl() >= 19 && GNODES < 320000000) {
     const sweep = [
       { c: invertCubie(views[1].vc), b: 30000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[1].R)) },
     ];
     let sweepSpent = GNODES;
     for (const v of sweep) {
-      if (bl() <= 16 || GNODES >= 280000000 || GNODES - sweepSpent >= 35000000 || cubeSpend() >= 175000000) break;
+      if (bl() <= 16 || GNODES >= 320000000 || GNODES - sweepSpent >= 35000000 || cubeSpend() >= 175000000) break;
       const s = sw(v.c, v.b, 13, 16);
       if (s) consider(v.map(s));
     }
@@ -779,22 +779,6 @@ for (const id of readdirSync(I).sort()) {
   const geom = geomFromFacelets(facelets);
   const best = solveCube(facelets, geom);
   results.push({ id, facelets, geom, best });
-}
-// Desperation stage (v16): the cheap inverse cap-14 shot (stopAt = best - 1,
-// 120M budget) on the longest cube >= 19 — measured 46.5M nodes for a
-// 20 -> 18 win on the practice i009. Gated at 470M nodes so the worst case
-// stays near the proven-pass band (383.1M scored, 492M timed out).
-if (GNODES <= 470000000) {
-  const targets = results.filter((r) => (r.best ? r.best.length : 99) >= 19)
-    .sort((a, b) => (a.best ? a.best.length : 99) - (b.best ? b.best.length : 99));
-  if (targets.length) {
-    const t0 = targets[targets.length - 1];
-    const s = sw(invertCubie(geomToCubie(t0.geom)), 120000000, 14, (t0.best ? t0.best.length : 20) - 1);
-    if (s) {
-      const mapped = revInvSeq(s);
-      if (mapped.length < (t0.best ? t0.best.length : 99) && geomSolvedAfter(t0.geom, mapped)) t0.best = mapped;
-    }
-  }
 }
 for (const r of results) {
   mkdirSync(join(O, r.id), { recursive: true });

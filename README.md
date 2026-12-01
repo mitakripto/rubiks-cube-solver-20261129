@@ -98,3 +98,7 @@ v14 plus a 3-call P2 stage (the 4th P2 call never won on practice). Practice: **
 ## v16 (2026-12-01)
 
 v15 + one gated inverse cap-14 desperation shot (120M budget, stopAt best-1, gate 470M) on the LAST longest cube >= 19. Practice: **752,839** at 429.6M nodes (i009 20 -> 18 at exactly 46.5M, as measured in v7c). Note: the first build targeted the FIRST longest cube (i007, whose 16 is only reachable via the ax2i sweep) and burned the full 120M for nothing — target rule matters. i007 stays 20 in this flow (its sweep win is starved by P2 spend past the 250M sweep guard). If it scores, pin v16 over v15; if timeout, v15 stays pinned.
+
+## v17 (2026-12-01)
+
+v15 + sweep guards raised 250M/280M -> 320M/320M. Practice: **762,879** at 393.2M nodes (i007 20 -> 16 via the ax2i sweep, +10.2M nodes). Diagnosis: i007 starved not by the sweep entry guard but by the in-loop GNODES >= 280M break — its sweep entry sits at 282.7M. If it scores, pin v17 over v15; if timeout, v15 stays pinned.
