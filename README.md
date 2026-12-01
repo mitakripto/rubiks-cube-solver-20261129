@@ -86,3 +86,7 @@ Safety-first portfolio after the identical-workload v11 timed out on a slower ev
 ## v13 (2026-11-30)
 
 Lightest portfolio yet, built after three straight evening-grader timeouts (v9 641M, v11 595M, v12 562M nodes): P2 and P4 removed, the sweep keeps ax2i/ax1/inv under a 320M entry guard. Practice: **746,379** at 492.0M nodes. Submitted as a ceiling probe: if it scores on the degraded evening grader it becomes the safety candidate for the final pin.
+
+## v14 (2026-12-01)
+
+Floor portfolio after v13 (492M nodes) also timed out on the morning grader: P1 trimmed to 14M/10M (stopAt 16), one ax2i-only sweep call under a 250M guard, no P2/P4/desperation. Practice: **718,606** at 294.5M nodes (wall 37.2 s local), deterministic, worst case guard-bounded at ~285M. Last-resort safety-pin candidate: if it scores, it is the safest scored entry we have; if it times out too, the final pin stays v6.

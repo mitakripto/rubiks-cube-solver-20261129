@@ -723,9 +723,9 @@ function solveCube(facelets, geom) {
   const bl = () => (best ? best.length : 99);
   const cube = geomToCubie(geom);
   const icube = invertCubie(cube);
-  consider(sw(cube, 20000000, 12, 15));
+  consider(sw(cube, 14000000, 12, 16));
   if (bl() <= 16) return best;
-  const si = sw(icube, 16000000, 12, 15);
+  const si = sw(icube, 10000000, 12, 16);
   if (si) consider(revInvSeq(si));
   if (bl() <= 16) return best;
   const views = [];
@@ -745,15 +745,13 @@ function solveCube(facelets, geom) {
       if (entered >= 19 && bl() <= 17) break;
     }
   }
-  if (bl() >= 18 && GNODES < 320000000) {
+  if (bl() >= 19 && GNODES < 250000000) {
     const sweep = [
       { c: invertCubie(views[1].vc), b: 30000000, map: (m) => revInvSeq(m).map((x) => unviewMove(x, views[1].R)) },
-      { c: views[0].vc, b: 45000000, map: (m) => m.map((x) => unviewMove(x, views[0].R)) },
-      { c: icube, b: 72000000, map: (m) => revInvSeq(m) },
     ];
     let sweepSpent = GNODES;
     for (const v of sweep) {
-      if (bl() <= 16 || GNODES >= 380000000 || GNODES - sweepSpent >= 150000000 || cubeSpend() >= 175000000) break;
+      if (bl() <= 16 || GNODES >= 280000000 || GNODES - sweepSpent >= 35000000 || cubeSpend() >= 175000000) break;
       const s = sw(v.c, v.b, 13, 16);
       if (s) consider(v.map(s));
     }
@@ -779,21 +777,6 @@ for (const id of readdirSync(I).sort()) {
   const geom = geomFromFacelets(facelets);
   const best = solveCube(facelets, geom);
   results.push({ id, facelets, geom, best });
-}
-// Desperation stage (v13): only on draws cheap enough to stay far under
-// the one workload the server has scored (594.6M nodes, morning grader).
-// Gate 400M + a 120M inverse cap-14 shot (stopAt = best - 1).
-if (GNODES <= 400000000) {
-  const targets = results.filter((r) => (r.best ? r.best.length : 99) >= 19)
-    .sort((a, b) => (b.best ? b.best.length : 99) - (a.best ? a.best.length : 99));
-  if (targets.length) {
-    const t0 = targets[0];
-    const s = sw(invertCubie(geomToCubie(t0.geom)), 120000000, 14, (t0.best ? t0.best.length : 20) - 1);
-    if (s) {
-      const mapped = revInvSeq(s);
-      if (mapped.length < (t0.best ? t0.best.length : 99) && geomSolvedAfter(t0.geom, mapped)) t0.best = mapped;
-    }
-  }
 }
 for (const r of results) {
   mkdirSync(join(O, r.id), { recursive: true });
